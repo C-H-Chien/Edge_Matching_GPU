@@ -35,7 +35,8 @@ Temporal_Matches_GPU_Pipeline::Temporal_Matches_GPU_Pipeline(
     cudaTextureObject_t kf_right_image_tex,
     cudaTextureObject_t cf_right_image_tex,
     cudaTextureObject_t cf_left_image_tex,
-    int device)
+    int device,
+    float search_radius_pixels)
     : device_id(device)
     , num_kf_mates_(num_of_kf_stereo_matches)
     , num_cf_mates_(num_of_cf_stereo_matches)
@@ -57,6 +58,8 @@ Temporal_Matches_GPU_Pipeline::Temporal_Matches_GPU_Pipeline(
     , d_cf_stereo_matches(d_cf_stereo_matches)
     , dataset_(std::move(dataset))
 {
+    search_radius_pixels_ = search_radius_pixels;
+
     //> Grid dimensions
     num_of_grid_cells_in_height = static_cast<int>(std::ceil(static_cast<double>(img_left_height) / GRID_CELL_SIZE));
     num_of_grid_cells_in_width  = static_cast<int>(std::ceil(static_cast<double>(img_left_width)  / GRID_CELL_SIZE));
@@ -108,6 +111,7 @@ Temporal_Matches_GPU_Timing_Statistics Temporal_Matches_GPU_Pipeline::get_tempor
 #if MEASURE_MEMORY
     memory_monitor.sample();
 #endif
+    std::cout << "[Temporal GPU] Search radius: " << search_radius_pixels_ << " px" << std::endl;
     std::cout << "[Temporal GPU] Candidates after spatial+OR filter: " << h_temporal_candidate_count << std::endl;
 
     //> Combined NCC left-left + right-right (both must pass per candidate)
@@ -231,6 +235,7 @@ float Temporal_Matches_GPU_Pipeline::generate_temporal_candidates()
         d_temporal_candidate_count,
         h_temporal_candidate_count,
         max_temporal_candidates,
+        search_radius_pixels_,
         start, stop);
 }
 
@@ -277,7 +282,8 @@ float Temporal_Matches_GPU_Pipeline::apply_ncc_filter()
 // ---------------------------------------------------------------------------
 void Temporal_Matches_GPU_Pipeline::ensure_mate_left_sift_descriptors()
 {
-    if (!owns_kf_left_sift_descriptors_
+    //> Only rebuild when Pipeline did not already hand us mate-ordered descriptors.
+    if (d_kf_left_sift_descriptors == nullptr
         && d_kf_stereo_matches != nullptr
         && num_kf_mates_ > 0
         && kf_left_image_tex_ != 0) {
@@ -293,14 +299,12 @@ void Temporal_Matches_GPU_Pipeline::ensure_mate_left_sift_descriptors()
         if (rebuilt_kf_sift != nullptr) {
             d_kf_left_sift_descriptors = rebuilt_kf_sift;
             owns_kf_left_sift_descriptors_ = true;
-        }
-        if (owns_kf_left_sift_descriptors_) {
             std::cout << "[Temporal GPU] Built KF mate-ordered left SIFT from keyframe texture ("
                       << num_kf_mates_ << " mates)" << std::endl;
         }
     }
 
-    if (!owns_cf_left_sift_descriptors_
+    if (d_cf_left_sift_descriptors == nullptr
         && d_cf_stereo_matches != nullptr
         && num_cf_mates_ > 0
         && cf_left_image_tex_ != 0) {
@@ -316,8 +320,6 @@ void Temporal_Matches_GPU_Pipeline::ensure_mate_left_sift_descriptors()
         if (rebuilt_cf_sift != nullptr) {
             d_cf_left_sift_descriptors = rebuilt_cf_sift;
             owns_cf_left_sift_descriptors_ = true;
-        }
-        if (owns_cf_left_sift_descriptors_) {
             std::cout << "[Temporal GPU] Built CF mate-ordered left SIFT from current-frame texture ("
                       << num_cf_mates_ << " mates)" << std::endl;
         }
