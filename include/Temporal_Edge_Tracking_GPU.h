@@ -71,7 +71,8 @@ struct Temporal_Edge_Tracking_GPU_Timing_Statistics
 // GPU left-only temporal edge matching pipeline (KF left edges -> CF left edges; no stereo, no quads).
 //
 //   1. Build CF spatial grid from raw CF edges
-//   2. Candidate generation: grid search within TEMPORAL_SEARCH_RADIUS_PIXELS + orientation filter
+//   2. Candidate generation: grid search within search_radius_pixels + orientation filter
+//      (radius grows with the KF->CF frame gap)
 //   3. NCC (left-left)
 //   4. SIFT (left-left)
 //   5. BNB-NCC, then BNB-SIFT (best per KF edge)
@@ -84,7 +85,10 @@ class Temporal_Edge_Tracking_GPU_Pipeline {
 public:
     typedef std::shared_ptr<Temporal_Edge_Tracking_GPU_Pipeline> Ptr;
 
-    Temporal_Edge_Tracking_GPU_Pipeline(Mono_Frame_GPU::Ptr kf_frame, Mono_Frame_GPU::Ptr cf_frame, int device);
+    //> search_radius_pixels: square temporal search half-width (grows with KF->CF frame gap).
+    Temporal_Edge_Tracking_GPU_Pipeline(
+        Mono_Frame_GPU::Ptr kf_frame, Mono_Frame_GPU::Ptr cf_frame, int device,
+        float search_radius_pixels = static_cast<float>(TEMPORAL_SEARCH_RADIUS_PIXELS));
     ~Temporal_Edge_Tracking_GPU_Pipeline();
 
     Temporal_Edge_Tracking_GPU_Timing_Statistics get_temporal_edge_matching_GPU();
@@ -103,6 +107,7 @@ private:
     int num_of_grid_cells_in_height = 0;
     int total_num_of_grid_cells     = 0;
     int max_temporal_candidates     = 0;  //> = kf_->num_edges * FACTOR_OF_NUM_OF_KF_MATES_FOR_TEMPORAL_CANDIDATES
+    float search_radius_pixels_     = static_cast<float>(TEMPORAL_SEARCH_RADIUS_PIXELS);
 
     int h_candidate_count           = 0;
     int h_match_count_after_ncc     = 0;

@@ -60,6 +60,7 @@ struct Temporal_Matches_GPU_Timing_Statistics
 // Pipeline (filter order mirrors run_temporal_quad_pipeline_filters; spatial+OR fused on GPU):
 //   1. Build CF-left spatial grid from CF stereo mates
 //   2. Candidate generation: left-grid search + right box check + left/right OR filters
+//      (search half-width grows with the KF->CF frame gap)
 //   3. NCC: left-left and right-right must both pass (mate-indexed patches)
 //   4. SIFT: left-left (precomputed) + right-right (on-the-fly from right textures)
 //   5. BNB-NCC on SIFT survivors, then BNB-SIFT on BNB-NCC survivors (best per KF mate)
@@ -74,6 +75,7 @@ public:
     typedef std::shared_ptr<Temporal_Matches_GPU_Pipeline> Ptr;
 
     //> Constructor
+    //> search_radius_pixels: square temporal search half-width (grows with KF->CF frame gap).
     Temporal_Matches_GPU_Pipeline(
         Dataset::Ptr dataset, const StereoFrame& current_frame, 
         const int num_of_kf_stereo_matches, const int num_of_cf_stereo_matches,
@@ -88,7 +90,8 @@ public:
         cudaTextureObject_t kf_right_image_tex,
         cudaTextureObject_t cf_right_image_tex,
         cudaTextureObject_t cf_left_image_tex,
-        int device);
+        int device,
+        float search_radius_pixels = static_cast<float>(TEMPORAL_SEARCH_RADIUS_PIXELS));
 
     //> Destructor
     ~Temporal_Matches_GPU_Pipeline();
@@ -117,6 +120,7 @@ private:
     int    num_of_grid_cells_in_height = 0;
     int    total_num_of_grid_cells     = 0;
     int    max_temporal_candidates     = 0;  //> = num_kf_mates_ * FACTOR_OF_NUM_OF_KF_MATES_FOR_TEMPORAL_CANDIDATES
+    float  search_radius_pixels_       = static_cast<float>(TEMPORAL_SEARCH_RADIUS_PIXELS);
 
     int* h_cf_left_cell_ids = nullptr;   //> output of spatial grid mapping (host-side cell id per CF-left edge)
 

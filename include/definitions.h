@@ -27,6 +27,8 @@
 
 //> Temporal edge matching settings
 #define TEMPORAL_SEARCH_RADIUS_PIXELS (30.0)
+//> Search radius grows with keyframe gap: radius = base * gap, capped below.
+#define TEMPORAL_SEARCH_RADIUS_MAX_PIXELS (120.0)
 #define TEMPORAL_NCC_THRESHOLD (0.8)
 #define TEMPORAL_SIFT_THRESHOLD (200.0)
 #define TEMPORAL_BNB_NCC_THRESHOLD (0.8)

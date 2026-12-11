@@ -408,7 +408,7 @@ float apply_temporal_quad_bnb_filter_pipeline(
 );
 
 //> Temporal quad candidate generation: for each KF stereo mate, queries the CF-left spatial grid
-//> within TEMPORAL_SEARCH_RADIUS_PIXELS and checks whether the CF-right mate is also within radius.
+//> within search_radius_pixels and checks whether the CF-right mate is also within radius.
 //> Orientation filter is applied on both sides.
 //> Emits Match_by_Edge_Index { left_edge_idx = kf_mate_idx, right_edge_idx = cf_mate_idx }.
 //> (defined in temporal_candidate_generation.cu)
@@ -426,6 +426,7 @@ float temporal_candidate_generation_pipeline(
     int*                        d_candidate_count,
     int&                        h_candidate_count_out,
     int                         max_candidates,
+    float                       search_radius_pixels,
     cudaEvent_t                 start,
     cudaEvent_t                 stop
 );
@@ -493,7 +494,7 @@ void cluster_temporal_refined_matches(
 // (all defined in temporal_edge_tracking_mono.cu)
 // ==================================================================================================
 
-//> For each KF edge, collect CF edges in the grid cells covering TEMPORAL_SEARCH_RADIUS_PIXELS
+//> For each KF edge, collect CF edges in the grid cells covering search_radius_pixels
 //> that pass the orientation prefilter.
 float mono_temporal_candidate_generation_pipeline(
     int                         device_id,
@@ -509,6 +510,7 @@ float mono_temporal_candidate_generation_pipeline(
     int*                        d_candidate_count,
     int&                        h_candidate_count_out,
     int                         max_candidates,
+    float                       search_radius_pixels,
     cudaEvent_t                 start,
     cudaEvent_t                 stop);
 

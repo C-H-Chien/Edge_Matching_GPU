@@ -75,10 +75,12 @@ Mono_Frame_GPU::~Mono_Frame_GPU()
 // Temporal_Edge_Tracking_GPU_Pipeline
 // ===========================================================================
 Temporal_Edge_Tracking_GPU_Pipeline::Temporal_Edge_Tracking_GPU_Pipeline(
-    Mono_Frame_GPU::Ptr kf_frame, Mono_Frame_GPU::Ptr cf_frame, int device)
+    Mono_Frame_GPU::Ptr kf_frame, Mono_Frame_GPU::Ptr cf_frame, int device,
+    float search_radius_pixels)
     : device_id(device)
     , kf_(std::move(kf_frame))
     , cf_(std::move(cf_frame))
+    , search_radius_pixels_(search_radius_pixels)
 {
     cudacheck(cudaSetDevice(device_id));
 
@@ -130,8 +132,10 @@ Temporal_Edge_Tracking_GPU_Timing_Statistics Temporal_Edge_Tracking_GPU_Pipeline
         device_id, kf_->d_edges, cf_->d_edges,
         d_cf_edge_indices, d_cf_cell_start_idx, d_cf_num_in_cell,
         num_of_grid_cells_in_width, num_of_grid_cells_in_height, num_kf,
-        d_candidates, d_candidate_count, h_candidate_count, max_temporal_candidates, start, stop);
+        d_candidates, d_candidate_count, h_candidate_count, max_temporal_candidates,
+        search_radius_pixels_, start, stop);
     MONO_SAMPLE_MEMORY();
+    std::cout << "[Temporal Mono GPU] Search radius: " << search_radius_pixels_ << " px" << std::endl;
     std::cout << "[Temporal Mono GPU] Candidates after spatial+OR filter: " << h_candidate_count << std::endl;
 
     //> 3. NCC

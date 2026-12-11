@@ -55,7 +55,8 @@ __global__ void mono_temporal_candidate_generation_kernel(
     int                          num_kf_edges,
     Match_by_Edge_Index*         d_candidates_out,
     int*                         d_candidate_count,
-    int                          max_candidates)
+    int                          max_candidates,
+    float                        search_radius_pixels)
 {
     const int kf_idx = blockIdx.x * blockDim.x + threadIdx.x;
     if (kf_idx >= num_kf_edges) return;
@@ -63,10 +64,10 @@ __global__ void mono_temporal_candidate_generation_kernel(
     const Edge_GPU kf_edge = d_kf_edges[kf_idx];
 
     //> Same square-box cell range as the quad candidate generation
-    const int cx0 = max(0,          static_cast<int>((kf_edge.location_x - TEMPORAL_SEARCH_RADIUS_PIXELS) / GRID_CELL_SIZE));
-    const int cx1 = min(grid_W - 1, static_cast<int>((kf_edge.location_x + TEMPORAL_SEARCH_RADIUS_PIXELS) / GRID_CELL_SIZE));
-    const int cy0 = max(0,          static_cast<int>((kf_edge.location_y - TEMPORAL_SEARCH_RADIUS_PIXELS) / GRID_CELL_SIZE));
-    const int cy1 = min(grid_H - 1, static_cast<int>((kf_edge.location_y + TEMPORAL_SEARCH_RADIUS_PIXELS) / GRID_CELL_SIZE));
+    const int cx0 = max(0,          static_cast<int>((kf_edge.location_x - search_radius_pixels) / GRID_CELL_SIZE));
+    const int cx1 = min(grid_W - 1, static_cast<int>((kf_edge.location_x + search_radius_pixels) / GRID_CELL_SIZE));
+    const int cy0 = max(0,          static_cast<int>((kf_edge.location_y - search_radius_pixels) / GRID_CELL_SIZE));
+    const int cy1 = min(grid_H - 1, static_cast<int>((kf_edge.location_y + search_radius_pixels) / GRID_CELL_SIZE));
 
     for (int cy = cy0; cy <= cy1; ++cy) {
         for (int cx = cx0; cx <= cx1; ++cx) {
@@ -104,6 +105,7 @@ float mono_temporal_candidate_generation_pipeline(
     int*                        d_candidate_count,
     int&                        h_candidate_count_out,
     int                         max_candidates,
+    float                       search_radius_pixels,
     cudaEvent_t                 start,
     cudaEvent_t                 stop)
 {
@@ -118,7 +120,7 @@ float mono_temporal_candidate_generation_pipeline(
             d_kf_edges, d_cf_edges,
             d_cf_edge_indices, d_cf_cell_start_idx, d_cf_num_in_cell,
             grid_W, grid_H, num_kf_edges,
-            d_candidates, d_candidate_count, max_candidates);
+            d_candidates, d_candidate_count, max_candidates, search_radius_pixels);
         cudacheck(cudaGetLastError());
         cudacheck(cudaDeviceSynchronize());
     }
@@ -491,8 +493,8 @@ __global__ void mono_temporal_photometric_refine_kernel(
     float dx = 0.0f, dy = 0.0f, rms = 1e6f;
     bool  valid = false;
     GN_refinement_2D_free(Lc_plus, Lc_minus,
-                          kf_edge.location_x, kf_edge.location_y, kf_edge.orientation,
-                          cf_edge.location_x, cf_edge.location_y,
+                          kf_edge.location_x, kf_edge.location_y,
+                          cf_edge.location_x, cf_edge.location_y, cf_edge.orientation,
                           cf_tex, cf_img_w, cf_img_h,
                           dx, dy, rms, valid);
     if (!valid) return;

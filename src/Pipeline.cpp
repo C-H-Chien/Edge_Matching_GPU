@@ -1,6 +1,7 @@
 #ifndef PIPELINE_CPP
 #define PIPELINE_CPP
 
+#include <algorithm>
 #include <opencv2/opencv.hpp>
 #include <opencv2/xfeatures2d.hpp>
 #include <Eigen/Core>
@@ -10,6 +11,18 @@
 #include "gpu_settings.h"
 #include "gpu_kernels.h"
 #include "memory_stats.h"
+
+namespace {
+
+float temporal_search_radius_pixels(size_t keyframe_idx, size_t current_idx)
+{
+    const size_t frame_gap = (current_idx > keyframe_idx) ? (current_idx - keyframe_idx) : 1;
+    return std::min(
+        static_cast<float>(TEMPORAL_SEARCH_RADIUS_MAX_PIXELS),
+        static_cast<float>(TEMPORAL_SEARCH_RADIUS_PIXELS) * static_cast<float>(std::max<size_t>(1, frame_gap)));
+}
+
+}  // namespace
 
 Pipeline::Pipeline(Dataset::Ptr dataset) : dataset_(dataset)
 {
@@ -284,7 +297,8 @@ void Pipeline::get_Temporal_Edge_Correspondences_GPU()
         d_kf_left_sift_descriptors, d_cf_left_sift_descriptors,
         left_kf_img_texture_.texObj, right_kf_img_texture_.texObj,
         right_cf_img_texture_.texObj, left_cf_img_texture_.texObj,
-        DEVICE_ID);
+        DEVICE_ID,
+        temporal_search_radius_pixels(stereo_key_frame_idx, stereo_current_frame_idx));
 
 #if MEASURE_MEMORY
     run_memory_monitor_.sample();
@@ -361,7 +375,9 @@ void Pipeline::get_Temporal_Edge_Tracks_Mono_GPU()
         Temporal_Edge_Tracking_GPU_Timing_Statistics times;
         std::vector<Temporal_Edge_Match> matches;
         {
-            Temporal_Edge_Tracking_GPU_Pipeline engine(mono_kf_frame_, cf_frame, DEVICE_ID);
+            Temporal_Edge_Tracking_GPU_Pipeline engine(
+                mono_kf_frame_, cf_frame, DEVICE_ID,
+                temporal_search_radius_pixels(stereo_key_frame_idx, stereo_current_frame_idx));
             times = engine.get_temporal_edge_matching_GPU();
             engine.retrieve_final_matches(matches);
         }
